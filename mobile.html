@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <title>金策智算 - 移动端</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'app-bg': '#0f172a',
+                        'card-bg': '#1e293b',
+                        'accent': '#3b82f6',
+                        'success': '#10b981',
+                        'danger': '#f43f5e',
+                        'warning': '#f59e0b',
+                        'muted': '#64748b',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        * {
+            -webkit-tap-highlight-color: transparent;
+            -webkit-touch-callout: none;
+        }
+        
+        html, body {
+            overscroll-behavior: none;
+            -webkit-overflow-scrolling: touch;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+        }
+        
+        .safe-area-bottom {
+            padding-bottom: env(safe-area-inset-bottom, 20px);
+        }
+        
+        .card {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+            box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3);
+        }
+        
+        .btn-primary:active {
+            transform: scale(0.98);
+            box-shadow: 0 2px 8px rgba(59, 130, 246, 0.3);
+        }
+        
+        .tab-active {
+            color: #3b82f6;
+            border-bottom: 2px solid #3b82f6;
+        }
+        
+        .skeleton {
+            background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+        }
+        
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 1; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        
+        .live-indicator::before {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            background: #10b981;
+            animation: pulse-ring 1.5s ease-out infinite;
+        }
+        
+        .slide-up {
+            animation: slideUp 0.3s ease-out;
+        }
+        
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        
+        .bottom-sheet {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: #1e293b;
+            border-radius: 20px 20px 0 0;
+            max-height: 80vh;
+            overflow-y: auto;
+            z-index: 100;
+            transform: translateY(100%);
+            transition: transform 0.3s ease-out;
+        }
+        
+        .bottom-sheet.open {
+            transform: translateY(0);
+        }
+        
+        .overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 99;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
+        }
+        
+        .overlay.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        
+        .strategy-card {
+            transition: all 0.2s ease;
+        }
+        
+        .strategy-card:active {
+            transform: scale(0.98);
+            background: rgba(59, 130, 246, 0.1);
+        }
+        
+        /* 自定义滚动条 */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: #3b82f6;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="text-gray-100">
+    <!-- 顶部状态栏 -->
+    <header class="fixed top-0 left-0 right-0 z-50 bg-app-bg/90 backdrop-blur-lg border-b border-gray-800">
+        <div class="flex items-center justify-between px-4 py-3">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center">
+                    <i class="fas fa-chart-line text-white text-sm"></i>
+                </div>
+                <div>
+                    <h1 class="text-base font-semibold">金策智算</h1>
+                    <p class="text-xs text-muted" id="system-status">系统就绪</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <div class="relative" id="live-indicator" style="display: none;">
+                    <span class="live-indicator relative flex h-2 w-2">
+                        <span class="absolute inline-flex h-full w-full rounded-full bg-success opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-success"></span>
+                    </span>
+                </div>
+                <button onclick="showSettings()" class="w-9 h-9 rounded-full bg-card-bg flex items-center justify-center">
+                    <i class="fas fa-cog text-muted"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+    
+    <!-- 主内容区 -->
+    <main class="pt-16 pb-20 px-4">
+        <!-- 概览卡片 -->
+        <section class="mt-4 mb-6">
+            <div class="card rounded-2xl p-4">
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-sm text-muted">账户概览</span>
+                    <span class="text-xs text-muted" id="update-time">--</span>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <p class="text-xs text-muted mb-1">总资产</p>
+                        <p class="text-xl font-bold text-white" id="total-asset">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted mb-1">今日盈亏</p>
+                        <p class="text-xl font-bold" id="today-pnl">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted mb-1">可用资金</p>
+                        <p class="text-lg font-semibold" id="available-cash">--</p>
+                    </div>
+                    <div>
+                        <p class="text-xs text-muted mb-1">持仓市值</p>
+                        <p class="text-lg font-semibold" id="position-value">--</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 快捷操作 -->
+        <section class="mb-6">
+            <div class="grid grid-cols-4 gap-3">
+                <button onclick="startBacktest()" class="flex flex-col items-center gap-2 p-3 card rounded-xl">
+                    <div class="w-10 h-10 rounded-full bg-accent/20 flex items-center justify-center">
+                        <i class="fas fa-play text-accent"></i>
+                    </div>
+                    <span class="text-xs">回测</span>
+                </button>
+                <button onclick="showStrategies()" class="flex flex-col items-center gap-2 p-3 card rounded-xl">
+                    <div class="w-10 h-10 rounded-full bg-success/20 flex items-center justify-center">
+                        <i class="fas fa-chess text-success"></i>
+                    </div>
+                    <span class="text-xs">策略</span>
+                </button>
+                <button onclick="showPositions()" class="flex flex-col items-center gap-2 p-3 card rounded-xl">
+                    <div class="w-10 h-10 rounded-full bg-warning/20 flex items-center justify-center">
+                        <i class="fas fa-briefcase text-warning"></i>
+                    </div>
+                    <span class="text-xs">持仓</span>
+                </button>
+                <button onclick="showReports()" class="flex flex-col items-center gap-2 p-3 card rounded-xl">
+                    <div class="w-10 h-10 rounded-full bg-danger/20 flex items-center justify-center">
+                        <i class="fas fa-file-alt text-danger"></i>
+                    </div>
+                    <span class="text-xs">报告</span>
+                </button>
+            </div>
+        </section>
+        
+        <!-- 策略列表 -->
+        <section class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-semibold">活跃策略</h2>
+                <button onclick="showStrategies()" class="text-xs text-accent">查看全部</button>
+            </div>
+            <div class="space-y-3" id="strategy-list">
+                <!-- 策略卡片会动态加载 -->
+                <div class="card rounded-xl p-4">
+                    <div class="skeleton h-4 w-24 rounded mb-2"></div>
+                    <div class="skeleton h-6 w-32 rounded"></div>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 最近交易 -->
+        <section class="mb-6">
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-semibold">最近交易</h2>
+                <button onclick="showTradeHistory()" class="text-xs text-accent">更多</button>
+            </div>
+            <div class="card rounded-xl overflow-hidden" id="recent-trades">
+                <div class="p-4 text-center text-muted text-sm">
+                    <i class="fas fa-inbox text-2xl mb-2 block"></i>
+                    暂无交易记录
+                </div>
+            </div>
+        </section>
+        
+        <!-- 系统日志 -->
+        <section>
+            <div class="flex items-center justify-between mb-3">
+                <h2 class="text-base font-semibold">系统日志</h2>
+                <button onclick="clearLogs()" class="text-xs text-muted">清空</button>
+            </div>
+            <div class="card rounded-xl p-3 text-xs font-mono max-h-40 overflow-y-auto" id="system-logs">
+                <div class="text-muted">等待系统启动...</div>
+            </div>
+        </section>
+    </main>
+    
+    <!-- 底部导航 -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-app-bg/95 backdrop-blur-lg border-t border-gray-800 safe-area-bottom z-50">
+        <div class="flex items-center justify-around py-2">
+            <button onclick="switchTab('home')" class="flex flex-col items-center gap-1 px-4 py-2 tab-btn tab-active" data-tab="home">
+                <i class="fas fa-home text-lg"></i>
+                <span class="text-xs">首页</span>
+            </button>
+            <button onclick="switchTab('market')" class="flex flex-col items-center gap-1 px-4 py-2 tab-btn text-muted" data-tab="market">
+                <i class="fas fa-chart-bar text-lg"></i>
+                <span class="text-xs">行情</span>
+            </button>
+            <button onclick="switchTab('trade')" class="flex flex-col items-center gap-1 px-4 py-2 tab-btn text-muted" data-tab="trade">
+                <i class="fas fa-exchange-alt text-lg"></i>
+                <span class="text-xs">交易</span>
+            </button>
+            <button onclick="switchTab('mine')" class="flex flex-col items-center gap-1 px-4 py-2 tab-btn text-muted" data-tab="mine">
+                <i class="fas fa-user text-lg"></i>
+                <span class="text-xs">我的</span>
+            </button>
+        </div>
+    </nav>
+    
+    <!-- 遮罩层 -->
+    <div class="overlay" id="overlay" onclick="closeBottomSheet()"></div>
+    
+    <!-- 策略详情弹窗 -->
+    <div class="bottom-sheet" id="strategy-sheet">
+        <div class="p-4">
+            <div class="w-10 h-1 bg-gray-600 rounded-full mx-auto mb-4"></div>
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-semibold" id="sheet-title">策略详情</h3>
+                <button onclick="closeBottomSheet()" class="text-muted">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="sheet-content">
+                <!-- 动态内容 -->
+            </div>
+        </div>
+    </div>
+    
+    <!-- 加载中遮罩 -->
+    <div class="fixed inset-0 bg-black/50 backdrop-blur-sm z-[200] flex items-center justify-center" id="loading-overlay" style="display: none;">
+        <div class="card rounded-2xl p-6 text-center">
+            <div class="w-12 h-12 border-4 border-accent border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+            <p class="text-sm" id="loading-text">加载中...</p>
+        </div>
+    </div>
+
+    <script>
+        // API 基础地址
+        const API_BASE = window.location.origin;
+        
+        // 状态管理
+        const state = {
+            strategies: [],
+            status: {},
+            reports: [],
+            logs: []
+        };
+        
+        // 页面加载
+        document.addEventListener('DOMContentLoaded', () => {
+            initData();
+            setInterval(refreshData, 10000); // 10秒刷新
+        });
+        
+        // 初始化数据
+        async function initData() {
+            await Promise.all([
+                fetchStatus(),
+                fetchStrategies()
+            ]);
+        }
+        
+        // 刷新数据
+        async function refreshData() {
+            await fetchStatus();
+        }
+        
+        // 获取系统状态
+        async function fetchStatus() {
+            try {
+                const res = await fetch(`${API_BASE}/api/status`);
+                const data = await res.json();
+                state.status = data;
+                updateStatusUI(data);
+            } catch (e) {
+                console.error('获取状态失败:', e);
+                document.getElementById('system-status').textContent = '连接失败';
+            }
+        }
+        
+        // 更新状态UI
+        function updateStatusUI(data) {
+            document.getElementById('update-time').textContent = new Date().toLocaleTimeString();
+            
+            if (data.mode === 'live') {
+                document.getElementById('live-indicator').style.display = 'block';
+                document.getElementById('system-status').textContent = '实盘运行中';
+            } else if (data.mode === 'backtest') {
+                document.getElementById('live-indicator').style.display = 'none';
+                document.getElementById('system-status').textContent = '回测中...';
+            } else {
+                document.getElementById('live-indicator').style.display = 'none';
+                document.getElementById('system-status').textContent = '系统就绪';
+            }
+            
+            // 更新账户信息（如果有）
+            if (data.fund_pool) {
+                const fund = data.fund_pool;
+                document.getElementById('total-asset').textContent = formatMoney(fund.total || 1000000);
+                document.getElementById('available-cash').textContent = formatMoney(fund.cash || 1000000);
+                document.getElementById('position-value').textContent = formatMoney(fund.position_value || 0);
+            }
+        }
+        
+        // 获取策略列表
+        async function fetchStrategies() {
+            try {
+                const res = await fetch(`${API_BASE}/api/strategies`);
+                const data = await res.json();
+                state.strategies = data.strategies || data || [];
+                renderStrategies();
+            } catch (e) {
+                console.error('获取策略失败:', e);
+            }
+        }
+        
+        // 渲染策略列表
+        function renderStrategies() {
+            const container = document.getElementById('strategy-list');
+            
+            if (!state.strategies || state.strategies.length === 0) {
+                container.innerHTML = `
+                    <div class="card rounded-xl p-4 text-center text-muted">
+                        <i class="fas fa-chess text-2xl mb-2 block"></i>
+                        暂无活跃策略
+                    </div>
+                `;
+                return;
+            }
+            
+            // 只显示前3个
+            const showStrategies = state.strategies.slice(0, 3);
+            
+            container.innerHTML = showStrategies.map(s => `
+                <div class="strategy-card card rounded-xl p-4 flex items-center justify-between" onclick="showStrategyDetail('${s.id}')">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full ${s.enabled ? 'bg-success/20' : 'bg-gray-700'} flex items-center justify-center">
+                            <i class="fas fa-robot ${s.enabled ? 'text-success' : 'text-muted'}"></i>
+                        </div>
+                        <div>
+                            <p class="font-medium">${s.name || '策略 ' + s.id}</p>
+                            <p class="text-xs text-muted">ID: ${s.id}</p>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-sm ${s.enabled ? 'text-success' : 'text-muted'}">${s.enabled ? '运行中' : '已暂停'}</p>
+                    </div>
+                </div>
+            `).join('');
+        }
+        
+        // 显示策略详情
+        function showStrategyDetail(id) {
+            const strategy = state.strategies.find(s => s.id == id);
+            if (!strategy) return;
+            
+            document.getElementById('sheet-title').textContent = strategy.name || '策略详情';
+            document.getElementById('sheet-content').innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted">状态</span>
+                        <span class="${strategy.enabled ? 'text-success' : 'text-danger'}">${strategy.enabled ? '运行中' : '已暂停'}</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-muted">策略ID</span>
+                        <span>${strategy.id}</span>
+                    </div>
+                    <div class="flex gap-3 mt-6">
+                        <button onclick="toggleStrategy('${strategy.id}', ${!strategy.enabled})" class="flex-1 py-3 rounded-xl ${strategy.enabled ? 'bg-danger' : 'bg-success'} font-medium">
+                            ${strategy.enabled ? '暂停策略' : '启用策略'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            openBottomSheet();
+        }
+        
+        // 切换策略状态
+        async function toggleStrategy(id, enable) {
+            showLoading('正在' + (enable ? '启用' : '暂停') + '策略...');
+            try {
+                const res = await fetch(`${API_BASE}/api/strategy_manager/toggle`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ strategy_id: id, enabled: enable })
+                });
+                const data = await res.json();
+                addLog(`策略 ${id} ${enable ? '已启用' : '已暂停'}`);
+                await fetchStrategies();
+            } catch (e) {
+                addLog('操作失败: ' + e.message, 'error');
+            }
+            hideLoading();
+            closeBottomSheet();
+        }
+        
+        // 启动回测
+        async function startBacktest() {
+            showLoading('启动回测...');
+            try {
+                const res = await fetch(`${API_BASE}/api/control/start_backtest`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const data = await res.json();
+                addLog('回测已启动');
+                document.getElementById('system-status').textContent = '回测中...';
+            } catch (e) {
+                addLog('启动失败: ' + e.message, 'error');
+            }
+            hideLoading();
+        }
+        
+        // 显示策略列表
+        function showStrategies() {
+            document.getElementById('sheet-title').textContent = '策略管理';
+            document.getElementById('sheet-content').innerHTML = `
+                <div class="space-y-3">
+                    ${state.strategies.map(s => `
+                        <div class="flex items-center justify-between p-3 bg-app-bg rounded-lg">
+                            <div>
+                                <p class="font-medium">${s.name || '策略 ' + s.id}</p>
+                                <p class="text-xs text-muted">ID: ${s.id}</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer">
+                                <input type="checkbox" class="sr-only peer" ${s.enabled ? 'checked' : ''} onchange="toggleStrategy('${s.id}', this.checked)">
+                                <div class="w-11 h-6 bg-gray-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:bg-accent after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all"></div>
+                            </label>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+            openBottomSheet();
+        }
+        
+        // 显示持仓
+        function showPositions() {
+            document.getElementById('sheet-title').textContent = '当前持仓';
+            document.getElementById('sheet-content').innerHTML = `
+                <div class="text-center py-8 text-muted">
+                    <i class="fas fa-briefcase text-4xl mb-3 block"></i>
+                    <p>暂无持仓</p>
+                </div>
+            `;
+            openBottomSheet();
+        }
+        
+        // 显示报告
+        async function showReports() {
+            showLoading('加载报告...');
+            try {
+                const res = await fetch(`${API_BASE}/api/report/history`);
+                const data = await res.json();
+                state.reports = data.reports || data || [];
+                
+                document.getElementById('sheet-title').textContent = '回测报告';
+                document.getElementById('sheet-content').innerHTML = state.reports.length > 0 ? `
+                    <div class="space-y-3">
+                        ${state.reports.slice(0, 10).map(r => `
+                            <div class="p-3 bg-app-bg rounded-lg">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-sm">${r.name || '回测报告'}</span>
+                                    <span class="text-xs text-muted">${r.date || ''}</span>
+                                </div>
+                                <div class="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                    <div>收益率: <span class="${(r.roi || 0) >= 0 ? 'text-success' : 'text-danger'}">${((r.roi || 0) * 100).toFixed(2)}%</span></div>
+                                    <div>胜率: <span>${((r.win_rate || 0) * 100).toFixed(1)}%</span></div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                ` : `
+                    <div class="text-center py-8 text-muted">
+                        <i class="fas fa-file-alt text-4xl mb-3 block"></i>
+                        <p>暂无报告</p>
+                    </div>
+                `;
+            } catch (e) {
+                document.getElementById('sheet-content').innerHTML = `
+                    <div class="text-center py-8 text-danger">
+                        <i class="fas fa-exclamation-circle text-4xl mb-3 block"></i>
+                        <p>加载失败</p>
+                    </div>
+                `;
+            }
+            hideLoading();
+            openBottomSheet();
+        }
+        
+        // 显示设置
+        function showSettings() {
+            document.getElementById('sheet-title').textContent = '设置';
+            document.getElementById('sheet-content').innerHTML = `
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between p-3 bg-app-bg rounded-lg">
+                        <span>数据源</span>
+                        <span class="text-muted">DuckDB</span>
+                    </div>
+                    <div class="flex items-center justify-between p-3 bg-app-bg rounded-lg">
+                        <span>服务地址</span>
+                        <span class="text-muted text-sm">${API_BASE}</span>
+                    </div>
+                    <div class="p-3 bg-app-bg rounded-lg">
+                        <p class="text-xs text-muted mb-2">关于</p>
+                        <p class="text-sm">金策智算 v1.0</p>
+                        <p class="text-xs text-muted mt-1">智能投研决策系统</p>
+                    </div>
+                </div>
+            `;
+            openBottomSheet();
+        }
+        
+        // 显示交易历史
+        function showTradeHistory() {
+            document.getElementById('sheet-title').textContent = '交易记录';
+            document.getElementById('sheet-content').innerHTML = `
+                <div class="text-center py-8 text-muted">
+                    <i class="fas fa-history text-4xl mb-3 block"></i>
+                    <p>暂无交易记录</p>
+                </div>
+            `;
+            openBottomSheet();
+        }
+        
+        // Tab 切换
+        function switchTab(tab) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('tab-active');
+                btn.classList.add('text-muted');
+            });
+            document.querySelector(`[data-tab="${tab}"]`).classList.add('tab-active');
+            document.querySelector(`[data-tab="${tab}"]`).classList.remove('text-muted');
+            
+            // 可以根据 tab 加载不同内容
+            if (tab === 'market') {
+                addLog('行情功能开发中...');
+            } else if (tab === 'trade') {
+                addLog('交易功能开发中...');
+            }
+        }
+        
+        // 工具函数
+        function formatMoney(val) {
+            if (val >= 10000) {
+                return (val / 10000).toFixed(2) + '万';
+            }
+            return val.toFixed(2);
+        }
+        
+        function formatPercent(val) {
+            return (val * 100).toFixed(2) + '%';
+        }
+        
+        function showLoading(text = '加载中...') {
+            document.getElementById('loading-text').textContent = text;
+            document.getElementById('loading-overlay').style.display = 'flex';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loading-overlay').style.display = 'none';
+        }
+        
+        function openBottomSheet() {
+            document.getElementById('overlay').classList.add('open');
+            document.getElementById('strategy-sheet').classList.add('open');
+        }
+        
+        function closeBottomSheet() {
+            document.getElementById('overlay').classList.remove('open');
+            document.getElementById('strategy-sheet').classList.remove('open');
+        }
+        
+        function addLog(msg, type = 'info') {
+            const container = document.getElementById('system-logs');
+            const time = new Date().toLocaleTimeString();
+            const color = type === 'error' ? 'text-danger' : type === 'success' ? 'text-success' : 'text-muted';
+            container.innerHTML = `<div class="${color}">[${time}] ${msg}</div>` + container.innerHTML;
+        }
+        
+        function clearLogs() {
+            document.getElementById('system-logs').innerHTML = '<div class="text-muted">日志已清空</div>';
+        }
+    </script>
+</body>
+</html>
